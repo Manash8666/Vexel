@@ -1,0 +1,25 @@
+{
+  "name": "@vexel/ai",
+  "version": "1.0.0",
+  "description": "VEXEL AI - Unified Gemini default, open-source model router, and encrypted BYOK vault",
+  "license": "MIT",
+  "private": false,
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "type-check": "tsc --noEmit",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.105.0",
+    "@google/genai": "^2.10.0",
+    "openai": "^6.45.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.23",
+    "typescript": "^5"
+  }
+}

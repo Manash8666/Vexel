@@ -1,0 +1,22 @@
+{
+  "files.associations": {
+    "*.css": "tailwindcss",
+    ".cursorrules": "markdown",
+    "**/.cursorrules": "markdown"
+  },
+  "files.exclude": {
+    "**/_staging/**": true
+  },
+  "files.watcherExclude": {
+    "**/_staging/**": true
+  },
+  "search.exclude": {
+    "**/_staging/**": true
+  },
+  "typescript.tsserver.experimental.enableProjectDiagnostics": false,
+  "eslint.workingDirectories": [
+    "./apps/studio"
+  ],
+  "sonarlint.analysisExcludesStandalone": "**/_staging/**,**/node_modules/**,**/.next/**,**/*.md,**/.cursorrules",
+  "css.lint.unknownAtRules": "ignore"
+}

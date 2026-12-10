@@ -1,0 +1,55 @@
+/**
+ * Storage Utilities
+ *
+ * Shared helpers for managing files in Cloudflare R2 and Supabase Storage.
+ */
+
+import { getSupabaseAdmin } from '@/lib/supabase-server';
+import { SUPABASE_QUERY_LIMIT, SUPABASE_WRITE_BATCH_SIZE } from '@/lib/supabase-constants';
+import { deleteObjectsWithFallback } from '@/lib/r2-storage';
+
+/**
+ * Delete files from configured storage backends in batches.
+ * Best-effort: logs errors but does not throw.
+ */
+export async function deleteStorageFiles(paths: string[]): Promise<number> {
+  if (paths.length === 0) return 0;
+
+  let deletedCount = 0;
+  for (let i = 0; i < paths.length; i += SUPABASE_WRITE_BATCH_SIZE) {
+    const batch = paths.slice(i, i + SUPABASE_WRITE_BATCH_SIZE);
+    deletedCount += await deleteObjectsWithFallback(batch);
+  }
+
+  return deletedCount;
+}
+
+/**
+ * Delete storage files only if their storage_path is no longer referenced
+ * by any row in the given table (neither draft nor published).
+ * Safe to call after deleting DB rows — verifies before removing files.
+ */
+export async function cleanupOrphanedStorageFiles(
+  tableName: string,
+  storagePaths: string[]
+): Promise<number> {
+  if (storagePaths.length === 0) return 0;
+
+  const client = await getSupabaseAdmin();
+  if (!client) return 0;
+
+  // Find which paths are still referenced by any row in the table
+  const { data: existingRows } = await client
+    .from(tableName)
+    .select('storage_path')
+    .in('storage_path', storagePaths)
+    .limit(SUPABASE_QUERY_LIMIT);
+
+  const stillReferenced = new Set(
+    (existingRows || []).map(r => (r as Record<string, unknown>).storage_path as string)
+  );
+
+  const orphanedPaths = storagePaths.filter(p => !stillReferenced.has(p));
+
+  return deleteStorageFiles(orphanedPaths);
+}

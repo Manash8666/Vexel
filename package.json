@@ -1,0 +1,42 @@
+{
+  "name": "@vexel/root",
+  "version": "1.0.0",
+  "private": true,
+  "description": "VEXEL - Browser-native visual web & app builder",
+  "license": "MIT",
+  "author": "VEXEL",
+  "homepage": "https://www.vexel.app",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/vexel/vexel.git"
+  },
+  "keywords": [
+    "website-builder",
+    "visual-editor",
+    "no-code",
+    "saas",
+    "nextjs",
+    "supabase",
+    "ai-powered"
+  ],
+  "engines": {
+    "node": ">=20.9.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @vexel/studio dev",
+    "build": "pnpm --recursive run build",
+    "lint": "pnpm --recursive run lint",
+    "type-check": "pnpm --recursive run type-check",
+    "clean": "pnpm --recursive run clean",
+    "studio:dev": "pnpm --filter @vexel/studio dev",
+    "studio:build": "pnpm --filter @vexel/studio build",
+    "studio:start": "pnpm --filter @vexel/studio start"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.23",
+    "typescript": "^5",
+    "eslint": "^9.0.0"
+  },
+  "packageManager": "pnpm@9.15.3"
+}

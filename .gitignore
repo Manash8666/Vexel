@@ -1,0 +1,41 @@
+# Staging reference repositories (excluded from GitHub push)
+_staging/
+
+# Dependencies & package manager
+node_modules/
+.pnpm-store/
+.pnpm-debug.log*
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Build outputs
+.next/
+out/
+dist/
+build/
+.turbo/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment & credentials
+.env
+.env.*
+!.env.example
+*.credentials.json
+*.pem
+
+# Vercel
+.vercel/
+
+# IDE & OS
+.DS_Store
+Thumbs.db
+.idea/
+*.swp
+*.swo
+*~
+
+# Local sqlite
+*.sqlite
+*.sqlite3

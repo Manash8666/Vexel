@@ -1,0 +1,12 @@
+_staging/
+.git/
+.vscode/
+.idea/
+.agent/
+**/node_modules/
+**/.next/
+**/*.test.ts
+**/*.test.tsx
+.env
+.env.*
+!.env.example

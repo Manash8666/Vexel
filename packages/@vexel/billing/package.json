@@ -1,0 +1,24 @@
+{
+  "name": "@vexel/billing",
+  "version": "1.0.0",
+  "description": "VEXEL Billing - Razorpay & Stripe integration for subscription management",
+  "license": "MIT",
+  "private": false,
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "type-check": "tsc --noEmit",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "razorpay": "^2.9.4",
+    "stripe": "^18.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.23",
+    "typescript": "^5"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "version": 2,
+  "name": "vexel",
+  "buildCommand": "pnpm run build",
+  "outputDirectory": ".next",
+  "installCommand": "pnpm install --frozen-lockfile",
+  "framework": "nextjs",
+  "functions": {
+    "app/(builder)/vexel/api/ai/chat/route.ts": {
+      "maxDuration": 300
+    },
+    "app/(builder)/vexel/api/project/export/route.ts": {
+      "maxDuration": 300
+    },
+    "app/(builder)/vexel/api/**/*.ts": {
+      "maxDuration": 60
+    },
+    "app/(builder)/vexel/mcp/**/route.ts": {
+      "maxDuration": 60
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/airtable-webhooks",
+      "schedule": "0 3 * * *"
+    }
+  ]
+}
+
+
