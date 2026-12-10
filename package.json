@@ -20,7 +20,7 @@
     "ai-powered"
   ],
   "engines": {
-    "node": ">=20.9.0",
+    "node": "24.x",
     "pnpm": ">=9.0.0"
   },
   "scripts": {

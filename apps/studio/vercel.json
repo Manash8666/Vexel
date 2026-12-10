@@ -1,9 +1,9 @@
 {
   "version": 2,
   "name": "vexel",
-  "buildCommand": "pnpm run build",
+  "buildCommand": "npx --yes pnpm@9.15.3 run build",
   "outputDirectory": ".next",
-  "installCommand": "pnpm install --frozen-lockfile",
+  "installCommand": "npx --yes pnpm@9.15.3 install --frozen-lockfile",
   "framework": "nextjs",
   "functions": {
     "app/(builder)/vexel/api/ai/chat/route.ts": {
