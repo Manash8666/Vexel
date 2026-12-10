@@ -1,4 +1,8 @@
 import type { NextConfig } from 'next';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const monorepoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 const imageRemotePatterns: NonNullable<NonNullable<NextConfig['images']>['remotePatterns']> = [
   {
@@ -66,6 +70,7 @@ const nextConfig: NextConfig = {
   // Map unused database drivers to stub modules (we only use PostgreSQL)
   // This prevents Turbopack from trying to resolve packages that aren't installed
   turbopack: {
+    root: monorepoRoot,
     resolveAlias: {
       // Map unused database drivers to stub module to prevent resolution errors
       'oracledb': './lib/stubs/db-driver-stub.ts',
