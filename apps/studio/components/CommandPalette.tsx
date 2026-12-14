@@ -15,6 +15,7 @@ import {
   Lock,
   Search,
   Settings,
+  Shield,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
@@ -53,6 +54,8 @@ export default function CommandPalette(): ReactElement {
   const setMultiViewport = useEditorStore((s) => s.setMultiViewport);
   const wcagDrawerOpen = useEditorStore((s) => s.wcagDrawerOpen);
   const setWcagDrawerOpen = useEditorStore((s) => s.setWcagDrawerOpen);
+  const securityDrawerOpen = useEditorStore((s) => s.securityDrawerOpen);
+  const setSecurityDrawerOpen = useEditorStore((s) => s.setSecurityDrawerOpen);
   const selectedLayerId = useEditorStore((s) => s.selectedLayerId);
   const setInlineAiPromptOpen = useEditorStore((s) => s.setInlineAiPromptOpen);
   const currentPageId = useEditorStore((s) => s.currentPageId);
@@ -120,7 +123,22 @@ export default function CommandPalette(): ReactElement {
         hint: 'Audit',
         icon: <ShieldCheck className="size-3.5 text-emerald-400" />,
         keywords: 'wcag a11y accessibility seo heading h1 audit alt',
-        run: closeAnd(() => setWcagDrawerOpen(!wcagDrawerOpen)),
+        run: closeAnd(() => {
+          if (!wcagDrawerOpen) setSecurityDrawerOpen(false);
+          setWcagDrawerOpen(!wcagDrawerOpen);
+        }),
+      },
+      {
+        id: 'security-shield',
+        group: 'Export & Audit',
+        label: securityDrawerOpen ? 'Close Zero-Day Vulnerability Shield' : 'Run Zero-Day Vulnerability Shield',
+        hint: 'Shield',
+        icon: <Shield className="size-3.5 text-sky-400" />,
+        keywords: 'zero-day security xss prototype pollution ssrf sanitize audit',
+        run: closeAnd(() => {
+          if (!securityDrawerOpen) setWcagDrawerOpen(false);
+          setSecurityDrawerOpen(!securityDrawerOpen);
+        }),
       },
       {
         id: 'export-react-tsx',
@@ -218,7 +236,9 @@ export default function CommandPalette(): ReactElement {
     setInlineAiPromptOpen,
     setMultiViewport,
     setOpen,
+    setSecurityDrawerOpen,
     setWcagDrawerOpen,
+    securityDrawerOpen,
     wcagDrawerOpen,
   ]);
 

@@ -45,6 +45,25 @@ export async function connectSupabase(
   return response.json();
 }
 
+export async function connectSelfDb(config: {
+  url: string;
+  apiKey: string;
+  dbUrl?: string;
+}): Promise<{ success?: boolean; provider?: string; message?: string; error?: string }> {
+  const response = await fetch('/vexel/api/setup/connect', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      provider: 'selfdb',
+      selfdb_url: config.url,
+      selfdb_api_key: config.apiKey,
+      ...(config.dbUrl ? { selfdb_db_url: config.dbUrl } : {}),
+    }),
+  });
+
+  return response.json();
+}
+
 /**
  * Run Supabase migrations (checks and runs if needed)
  */

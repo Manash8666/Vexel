@@ -39,9 +39,11 @@ import Icon from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator';
 import { BackupRestoreDialog } from '@/components/project/BackupRestoreDialog';
 import { isCloudVersion } from '@/lib/utils';
-import { Command, ShieldCheck } from 'lucide-react';
-import { ModeToggle, auditPageAccessibilityAndSeo } from '@vexel/editor';
-import { layersToAuditNodes } from '@/lib/studio-adapters';
+import { Command, Shield, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { ModeToggle, auditPageAccessibilityAndSeo, scanLayersForSecurity } from '@vexel/editor';
+import { layersToAuditNodes, layersToSecurityNodes } from '@/lib/studio-adapters';
+import { SANDBOX_STORAGE_KEY } from '@/lib/sandbox-data';
+
 import { useRole } from '@/hooks/use-role';
 
 interface HeaderBarProps {
@@ -104,11 +106,19 @@ export default function HeaderBar({
   const editorMode = useEditorStore((s) => s.editorMode);
   const setEditorMode = useEditorStore((s) => s.setEditorMode);
   const wcagDrawerOpen = useEditorStore((s) => s.wcagDrawerOpen);
+  const securityDrawerOpen = useEditorStore((s) => s.securityDrawerOpen);
+  const setSecurityDrawerOpen = useEditorStore((s) => s.setSecurityDrawerOpen);
+  const isSandboxMode = useEditorStore((s) => s.isSandboxMode);
+  const setSandboxMode = useEditorStore((s) => s.setSandboxMode);
   const setWcagDrawerOpen = useEditorStore((s) => s.setWcagDrawerOpen);
   const setCommandPaletteOpen = useEditorStore((s) => s.setCommandPaletteOpen);
   const currentDraft = usePagesStore((s) => (currentPageId ? s.draftsByPageId[currentPageId] : null));
   const auditSummary = useMemo(
     () => (currentDraft?.layers?.length ? auditPageAccessibilityAndSeo(layersToAuditNodes(currentDraft.layers)) : null),
+    [currentDraft?.layers],
+  );
+  const securitySummary = useMemo(
+    () => (currentDraft?.layers?.length ? scanLayersForSecurity(layersToSecurityNodes(currentDraft.layers)) : null),
     [currentDraft?.layers],
   );
 
@@ -681,16 +691,58 @@ export default function HeaderBar({
           />
         )}
 
+        {isSandboxMode && (
+          <div className="hidden sm:inline-flex items-center gap-1.5 rounded-md border border-sky-500/30 bg-sky-500/10 px-2 py-1 text-[11px]">
+            <span className="font-mono font-semibold text-sky-300">Sandbox</span>
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof window !== 'undefined') {
+                  window.sessionStorage.removeItem(SANDBOX_STORAGE_KEY);
+                }
+                setSandboxMode(false);
+                router.push('/vexel/welcome?step=supabase');
+              }}
+              className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-medium text-sky-200 hover:bg-sky-500/30"
+            >
+              Connect DB
+            </button>
+          </div>
+        )}
+
         {auditSummary && (
           <Button
             size="xs"
             variant={wcagDrawerOpen ? 'default' : 'secondary'}
-            onClick={() => setWcagDrawerOpen(!wcagDrawerOpen)}
+            onClick={() => {
+              if (!wcagDrawerOpen) setSecurityDrawerOpen(false);
+              setWcagDrawerOpen(!wcagDrawerOpen);
+            }}
             title="WCAG & SEO Heading Audit"
             className="inline-flex items-center gap-1 font-mono text-[11px]"
           >
             <ShieldCheck className={`size-3.5 ${auditSummary.errorCount > 0 ? 'text-amber-400' : 'text-emerald-400'}`} />
             <span>{auditSummary.score}</span>
+          </Button>
+        )}
+
+        {securitySummary && (
+          <Button
+            size="xs"
+            variant={securityDrawerOpen ? 'default' : 'secondary'}
+            onClick={() => {
+              if (!securityDrawerOpen) setWcagDrawerOpen(false);
+              setSecurityDrawerOpen(!securityDrawerOpen);
+            }}
+            title="Zero-Day Vulnerability Shield"
+            className="inline-flex items-center gap-1 font-mono text-[11px]"
+          >
+            {securitySummary.criticalCount > 0 ? (
+              <ShieldAlert className="size-3.5 text-rose-400" />
+            ) : (
+              <Shield className={`size-3.5 ${securitySummary.score < 90 ? 'text-amber-400' : 'text-sky-400'}`} />
+            )}
+            <span>{securitySummary.score}</span>
           </Button>
         )}
 

@@ -5,6 +5,10 @@ import type { NextRequest } from 'next/server';
 import { applySecurityHeaders } from '@/lib/security-headers-server';
 import { getSupabaseConfig } from '@/lib/supabase-server';
 import { prefetchVexelPublishedAt } from '@/lib/vexel-html-comment';
+import {
+  getBaselineZeroDayHeaders,
+  inspectRequestForZeroDayVectors,
+} from '@/lib/zero-day-shield';
 
 /**
  * Public API routes that skip authentication.
@@ -24,9 +28,20 @@ const PUBLIC_COLLECTION_ITEM_SUFFIXES = ['/items/filter', '/items/load-more'];
 
 const PUBLIC_API_EXACT = [
   '/vexel/api/revalidate', // Cache revalidation — has own secret token auth
+  '/vexel/api/security/audit', // Runtime security posture summary (non-secret booleans)
   '/vexel/api/oauth/register', // RFC 7591 Dynamic Client Registration — anonymous
   '/vexel/api/oauth/token',    // OAuth token exchange — auth is via PKCE/refresh
 ];
+
+function applyBaselineHeaders(response: NextResponse): NextResponse {
+  const baseline = getBaselineZeroDayHeaders();
+  for (const [key, value] of Object.entries(baseline)) {
+    if (!response.headers.has(key)) {
+      response.headers.set(key, value);
+    }
+  }
+  return response;
+}
 
 /** Attach x-pathname on the request (readable via headers()) and the response. */
 function withPathname(response: NextResponse, request: NextRequest, pathname: string): NextResponse {
@@ -327,15 +342,32 @@ async function verifyApiAuth(request: NextRequest): Promise<NextResponse | null>
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  // 0. Edge Zero-Day Request WAF: block traversal, SSRF probes, prototype pollution, XSS/SQLi probes
+  const wafResult = inspectRequestForZeroDayVectors(request);
+  if (wafResult.blocked) {
+    const blockedHeaders = {
+      ...getBaselineZeroDayHeaders(),
+      'X-Vexel-Shield': 'blocked',
+      'X-Vexel-Shield-Rule': wafResult.ruleId ?? 'waf-blocked',
+    };
+    return NextResponse.json(
+      {
+        error: wafResult.reason ?? 'Request rejected by VEXEL Zero-Day Shield',
+        ruleId: wafResult.ruleId ?? 'waf-blocked',
+      },
+      { status: 403, headers: blockedHeaders },
+    );
+  }
+
   // 1. Multi-tenant custom domain / subdomain resolution
   const tenantResponse = await handleMultiTenantDomainRouting(request);
   if (tenantResponse) {
-    return tenantResponse;
+    return applyBaselineHeaders(tenantResponse);
   }
 
   // 2. MCP endpoints use their own token-based authentication
   if (pathname === '/vexel/mcp' || pathname.startsWith('/vexel/mcp/')) {
-    return withPathname(NextResponse.next(), request, pathname);
+    return applyBaselineHeaders(withPathname(NextResponse.next(), request, pathname));
   }
 
   // Debug escape hatch: skip auth on preview routes when explicitly enabled.
@@ -391,6 +423,8 @@ export async function proxy(request: NextRequest) {
   if (isPublicPage) {
     await applySecurityHeaders(response);
     await prefetchVexelPublishedAt();
+  } else {
+    applyBaselineHeaders(response);
   }
 
   return response;

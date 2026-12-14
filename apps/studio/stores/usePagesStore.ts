@@ -23,6 +23,7 @@ import {
 } from '../lib/layer-utils';
 import { createComponentViaApi } from '@/lib/component-api';
 import { generateId } from '../lib/utils';
+import { useEditorStore } from './useEditorStore';
 import { getDescendantFolderIds, isHomepage, findHomepage, findNextSelection } from '../lib/page-utils';
 import { updateLayersWithStyle, detachStyleFromLayers } from '../lib/layer-style-utils';
 import { updateLayersWithComponent, detachComponentFromLayers } from '../lib/component-utils';
@@ -464,6 +465,20 @@ export const usePagesStore = create<PagesStore>((set, get) => ({
     const { draftsByPageId } = get();
     const draft = draftsByPageId[pageId];
     if (! draft) return;
+
+    if (useEditorStore.getState().isSandboxMode) {
+      set((state) => ({
+        draftsByPageId: {
+          ...state.draftsByPageId,
+          [pageId]: {
+            ...draft,
+            updated_at: new Date().toISOString(),
+          },
+        },
+        isLoading: false,
+      }));
+      return;
+    }
 
     // Capture the layers we're about to save
     const layersBeingSaved = draft.layers;

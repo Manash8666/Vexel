@@ -14,6 +14,7 @@
 import type { NextResponse } from 'next/server';
 import { getSettingByKey } from '@/lib/repositories/settingsRepository';
 import { SECURITY_HEADERS_SETTING_KEY, resolveSecurityHeaders } from '@/lib/security-headers';
+import { getBaselineZeroDayHeaders } from '@/lib/zero-day-shield';
 
 const CACHE_TTL_MS = 30_000;
 const COLD_READ_TIMEOUT_MS = 1_000;
@@ -73,11 +74,17 @@ export async function getSecurityHeaders(tenantId?: string): Promise<Record<stri
   return cache.get(cacheKey)?.headers ?? {};
 }
 
-/** Apply the resolved security headers to a public page response. */
+/** Apply baseline Zero-Day defense headers plus configured tenant security headers. */
 export async function applySecurityHeaders(
   response: NextResponse,
   tenantId?: string,
 ): Promise<void> {
+  const baseline = getBaselineZeroDayHeaders();
+  for (const [key, value] of Object.entries(baseline)) {
+    if (!response.headers.has(key)) {
+      response.headers.set(key, value);
+    }
+  }
   const headers = await getSecurityHeaders(tenantId);
   for (const [key, value] of Object.entries(headers)) {
     response.headers.set(key, value);

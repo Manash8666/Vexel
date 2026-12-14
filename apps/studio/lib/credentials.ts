@@ -13,6 +13,7 @@ import 'server-only';
 import fs from 'fs/promises';
 import path from 'path';
 import type { SupabaseConfig } from '@/types';
+import { getSelfDbConfigFromEnv, type SelfDbConfig } from '@/lib/selfdb-client';
 
 const ENV_FILE = path.join(process.cwd(), '.env');
 const IS_VERCEL = process.env.VERCEL === '1';
@@ -52,6 +53,9 @@ export async function get<T = unknown>(key: string): Promise<T | null> {
   if (key === 'supabase_config') {
     return getSupabaseConfigFromEnv() as T;
   }
+  if (key === 'selfdb_config') {
+    return getSelfDbConfigFromEnv() as T;
+  }
   return null;
 }
 
@@ -88,6 +92,16 @@ export async function set(key: string, value: unknown): Promise<void> {
 
     // Persist to .env so credentials survive a dev server restart
     await writeEnvFile(config);
+  } else if (key === 'selfdb_config') {
+    const config = value as SelfDbConfig;
+    process.env.SELFDB_URL = config.url;
+    process.env.SELFDB_API_KEY = config.apiKey;
+    if (config.dbUrl) {
+      process.env.SELFDB_DB_URL = config.dbUrl;
+    } else {
+      delete process.env.SELFDB_DB_URL;
+    }
+    await writeSelfDbEnvFile(config);
   }
 }
 
@@ -95,6 +109,17 @@ export async function set(key: string, value: unknown): Promise<void> {
  * Delete a value from storage.
  */
 export async function del(key: string): Promise<void> {
+  if (key === 'selfdb_config') {
+    delete process.env.SELFDB_URL;
+    delete process.env.SELFDB_API_KEY;
+    delete process.env.SELFDB_DB_URL;
+    try {
+      await removeEnvKeysFromFile(SELFDB_ENV_KEYS);
+    } catch {
+      // File may not exist
+    }
+    return;
+  }
   if (key === 'supabase_config') {
     delete process.env.SUPABASE_PUBLISHABLE_KEY;
     delete process.env.SUPABASE_SECRET_KEY;
@@ -125,6 +150,48 @@ const SUPABASE_ENV_KEYS = [
   'SUPABASE_DB_PASSWORD',
   'SUPABASE_URL',
 ];
+
+const SELFDB_ENV_KEYS = [
+  'SELFDB_URL',
+  'SELFDB_API_KEY',
+  'SELFDB_DB_URL',
+];
+
+async function writeSelfDbEnvFile(config: SelfDbConfig): Promise<void> {
+  let existing = '';
+  try {
+    existing = await fs.readFile(ENV_FILE, 'utf-8');
+  } catch {
+    // File doesn't exist yet
+  }
+
+  const filtered = existing
+    .split('\n')
+    .filter((line) => !SELFDB_ENV_KEYS.some((key) => line.startsWith(`${key}=`)))
+    .join('\n')
+    .trimEnd();
+
+  const lines = [
+    `SELFDB_URL="${config.url}"`,
+    `SELFDB_API_KEY="${config.apiKey}"`,
+  ];
+  if (config.dbUrl) {
+    lines.push(`SELFDB_DB_URL="${config.dbUrl}"`);
+  }
+  const block = lines.join('\n');
+  const content = filtered ? `${filtered}\n${block}\n` : `${block}\n`;
+  await fs.writeFile(ENV_FILE, content, 'utf-8');
+}
+
+async function removeEnvKeysFromFile(keys: string[]): Promise<void> {
+  const existing = await fs.readFile(ENV_FILE, 'utf-8');
+  const filtered = existing
+    .split('\n')
+    .filter((line) => !keys.some((key) => line.startsWith(`${key}=`)))
+    .join('\n')
+    .trimEnd();
+  await fs.writeFile(ENV_FILE, filtered ? `${filtered}\n` : '', 'utf-8');
+}
 
 /**
  * Write Supabase credentials to .env file.

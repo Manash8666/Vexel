@@ -7,11 +7,13 @@
  */
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSetupStore } from '@/stores/useSetupStore';
 import { useAuthSession } from '@/hooks/use-auth-session';
 import type { SupabaseConfig } from '@/types';
 import {
+  connectSelfDb,
   connectSupabase,
   runMigrations,
   completeSetup,
@@ -37,7 +39,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/in
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { TemplateGallery } from '@/components/templates/TemplateGallery';
 
-type HostingType = 'cloud' | 'self-hosted';
+type HostingType = 'cloud' | 'self-hosted' | 'selfdb';
 
 function EnvFileHint({ envVar }: { envVar: string }) {
   return (
@@ -51,6 +53,7 @@ function HostingTabs({ value, onChange }: { value: HostingType; onChange: (v: Ho
       <TabsList className="w-full">
         <TabsTrigger value="cloud" className="flex-1">Supabase Cloud</TabsTrigger>
         <TabsTrigger value="self-hosted" className="flex-1">Self-hosted Supabase</TabsTrigger>
+        <TabsTrigger value="selfdb" className="flex-1">SelfDB</TabsTrigger>
       </TabsList>
     </Tabs>
   );
@@ -59,39 +62,14 @@ function HostingTabs({ value, onChange }: { value: HostingType; onChange: (v: Ho
 function LogoBottomRight() {
   return (
     <div className="pt-12 pb-8 flex items-center justify-center">
-    <svg
-      className="size-5 fill-current"
-      viewBox="0 0 24 24"
-      version="1.1"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <g
-        id="Symbols"
-        stroke="none"
-        strokeWidth="1"
-        fill="none"
-        fillRule="evenodd"
+      <svg
+        className="size-6 fill-current text-white"
+        viewBox="0 0 24 24"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
       >
-        <g id="Sidebar" transform="translate(-30.000000, -30.000000)">
-          <g id="VEXEL">
-            <g transform="translate(30.000000, 30.000000)">
-              <rect
-                id="Rectangle"
-                x="0"
-                y="0"
-                width="24"
-                height="24"
-              />
-              <path
-                id="CurrentFill"
-                d="M11.4241533,0 L11.4241533,5.85877951 L6.024,8.978 L12.6155735,12.7868008 L10.951,13.749 L23.0465401,6.75101349 L23.0465401,12.6152717 L3.39516096,23.9856666 L3.3703726,24 L3.34318129,23.9827156 L0.96,22.4713365 L0.96,16.7616508 L3.36417551,18.1393242 L7.476,15.76 L0.96,11.9090099 L0.96,6.05375516 L11.4241533,0 Z"
-                className="fill-current"
-              />
-            </g>
-          </g>
-        </g>
-      </g>
-    </svg>
+        <path d="M3.5 4.5H8L12 14.5L16 4.5H20.5L13.7 20H10.3L3.5 4.5Z" />
+      </svg>
     </div>
   );
 }
@@ -118,10 +96,15 @@ export default function WelcomePage() {
   const [connectionUrl, setConnectionUrl] = useState(supabaseConfig?.connectionUrl || '');
   const [dbPassword, setDbPassword] = useState(supabaseConfig?.dbPassword || '');
   const [supabaseUrl, setSupabaseUrl] = useState(supabaseConfig?.supabaseUrl || '');
+  const [selfDbUrl, setSelfDbUrl] = useState('http://localhost:8000');
+  const [selfDbApiKey, setSelfDbApiKey] = useState('');
+  const [selfDbDbUrl, setSelfDbDbUrl] = useState('');
+  const [selfDbConnectedMsg, setSelfDbConnectedMsg] = useState<string | null>(null);
   const [hostingType, setHostingType] = useState<HostingType>(
     supabaseConfig?.supabaseUrl ? 'self-hosted' : 'cloud'
   );
   const isSelfHosted = hostingType === 'self-hosted';
+  const isSelfDb = hostingType === 'selfdb';
 
   // Email confirmation setting check
   const [emailConfirmDisabled, setEmailConfirmDisabled] = useState(false);
@@ -186,66 +169,37 @@ export default function WelcomePage() {
   // Step 1: Welcome
   if (currentStep === 'welcome') {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-neutral-950 overflow-y-auto py-8">
-
-          <div className="flex-1 flex items-center text-center flex-col gap-1 text-balance">
-
+      <div className="min-h-screen flex items-center justify-center bg-neutral-950 overflow-y-auto py-8 px-6">
+        <div className="flex-1 flex items-center text-center flex-col gap-2 text-balance max-w-md">
+          <div className="size-11 rounded-xl border border-white/10 bg-white/5 flex items-center justify-center text-white mb-2">
             <svg
-              className="size-10 fill-current absolute animate-out fade-out slide-in-from-bottom-1 duration-700"
-              style={{ animationDelay: '2000ms', animationFillMode: 'both' }}
+              className="size-6 fill-current"
               viewBox="0 0 24 24"
-              version="1.1" xmlns="http://www.w3.org/2000/svg"
+              xmlns="http://www.w3.org/2000/svg"
+              aria-hidden="true"
             >
-              <g
-                id="Symbols" stroke="none"
-                strokeWidth="1" fill="none"
-                fillRule="evenodd"
-              >
-                <g id="Sidebar" transform="translate(-30.000000, -30.000000)">
-                  <g id="VEXEL">
-                    <g transform="translate(30.000000, 30.000000)">
-                      <rect
-                        id="Rectangle" x="0"
-                        y="0" width="24"
-                        height="24"
-                      />
-                      <path
-                        id="CurrentFill" d="M11.4241533,0 L11.4241533,5.85877951 L6.024,8.978 L12.6155735,12.7868008 L10.951,13.749 L23.0465401,6.75101349 L23.0465401,12.6152717 L3.39516096,23.9856666 L3.3703726,24 L3.34318129,23.9827156 L0.96,22.4713365 L0.96,16.7616508 L3.36417551,18.1393242 L7.476,15.76 L0.96,11.9090099 L0.96,6.05375516 L11.4241533,0 Z"
-                        className="fill-current"
-                      />
-                    </g>
-                  </g>
-                </g>
-              </g>
+              <path d="M3.5 4.5H8L12 14.5L16 4.5H20.5L13.7 20H10.3L3.5 4.5Z" />
             </svg>
-
-            <Label
-              className="animate-in fade-in slide-in-from-bottom-1 duration-700"
-              size="sm"
-              style={{ animationDelay: '2500ms', animationFillMode: 'both' }}
-            >
-              Welcome to VEXEL
-            </Label>
-            <Label
-              variant="muted"
-              size="sm"
-              className="animate-in fade-in slide-in-from-bottom-1 duration-700"
-              style={{ animationDelay: '2700ms', animationFillMode: 'both' }}
-            >
-              Let&apos;s get you set up in just a few steps.
-            </Label>
-
-            <div
-              className="mt-4 animate-in fade-in slide-in-from-bottom-1 duration-700"
-              style={{ animationDelay: '3700ms', animationFillMode: 'both' }}
-            >
-              <Button onClick={() => setStep('supabase')}>
-                Get started
-              </Button>
-            </div>
-
           </div>
 
+          <Label size="sm">
+            Welcome to VEXEL
+          </Label>
+          <Label variant="muted" size="sm">
+            Open the visual editor right away in Sandbox Mode, or connect SelfDB / Supabase for full persistence and publishing.
+          </Label>
+
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+            <Button asChild>
+              <Link href="/vexel?sandbox=1">
+                Launch Sandbox Editor
+              </Link>
+            </Button>
+            <Button variant="secondary" onClick={() => setStep('supabase')}>
+              Connect Backend
+            </Button>
+          </div>
+        </div>
       </div>
     );
   }
@@ -301,7 +255,9 @@ export default function WelcomePage() {
 
               <div className="border-t-2 border-white py-4 flex flex-col gap-0.5">
                 <Label variant="muted">Step 1</Label>
-                <Label size="sm">{isSelfHosted ? 'Vercel + Self-hosted' : 'Vercel + Supabase'}</Label>
+                <Label size="sm">
+                  {isSelfDb ? 'Vercel + SelfDB' : isSelfHosted ? 'Vercel + Self-hosted' : 'Vercel + Supabase'}
+                </Label>
               </div>
 
               <div className="border-t-2 border-white/50 py-4 flex flex-col gap-0.5 opacity-50">
@@ -335,7 +291,44 @@ export default function WelcomePage() {
                   </Alert>
                 )}
 
-                <FieldSet>
+                {isSelfDb ? (
+                  <FieldSet>
+                    <FieldLegend>Connect SelfDB (Open Source)</FieldLegend>
+                    <FieldDescription>
+                      SelfDB (<span className="text-white/85">github.com/Selfdb-io/SelfDB</span>) runs FastAPI + PostgreSQL 18 + PgBouncer via Docker Compose. Add these environment variables in Vercel or run <span className="text-white/85">pwsh scripts/install-selfdb.ps1</span> locally:
+                    </FieldDescription>
+
+                    <FieldGroup className="mt-2">
+                      {(['SELFDB_URL', 'SELFDB_API_KEY', 'SELFDB_DB_URL'] as const).map((envKey) => (
+                        <Field key={envKey}>
+                          <InputGroup size="sm">
+                            <InputGroupInput
+                              value={envKey} size="sm"
+                              readOnly
+                            />
+                            <InputGroupAddon align="inline-end">
+                              <Button
+                                size="xs"
+                                variant="secondary"
+                                className="mr-1"
+                                onClick={() => handleCopy(envKey, envKey)}
+                              >
+                                <Icon name={copiedField === envKey ? 'check' : 'copy'} />
+                                {copiedField === envKey ? 'Copied' : 'Copy'}
+                              </Button>
+                            </InputGroupAddon>
+                          </InputGroup>
+                          <FieldDescription>
+                            {envKey === 'SELFDB_URL' && 'Public HTTPS URL of your SelfDB FastAPI service (e.g. https://db.your-domain.com).'}
+                            {envKey === 'SELFDB_API_KEY' && <EnvFileHint envVar="SELFDB_API_KEY" />}
+                            {envKey === 'SELFDB_DB_URL' && 'Optional PostgreSQL connection string for direct Drizzle/Knex migrations.'}
+                          </FieldDescription>
+                        </Field>
+                      ))}
+                    </FieldGroup>
+                  </FieldSet>
+                ) : (
+                  <FieldSet>
 
                   <FieldLegend>Add environment variables in Vercel</FieldLegend>
                   <FieldDescription>Go to <span className="text-white/85">Vercel Dashboard</span> → <span className="text-white/85">Your Project</span> → <span className="text-white/85">Settings</span> → <span className="text-white/85">Environment Variables</span>. Add to all environments (Production, Preview, Development).</FieldDescription>
@@ -474,6 +467,7 @@ export default function WelcomePage() {
                   </FieldGroup>
 
                 </FieldSet>
+                )}
 
                 <FieldSeparator />
 
@@ -493,6 +487,9 @@ export default function WelcomePage() {
                     disabled={loading}
                   >
                     {loading ? <Spinner /> : 'Verify configuration'}
+                  </Button>
+                  <Button asChild variant="secondary">
+                    <Link href="/vexel?sandbox=1">Launch Sandbox Editor now</Link>
                   </Button>
                   <Button
                     type="button"
@@ -520,6 +517,27 @@ export default function WelcomePage() {
         e.preventDefault();
         setLoading(true);
         setError(null);
+        setSelfDbConnectedMsg(null);
+
+        if (isSelfDb) {
+          try {
+            const result = await connectSelfDb({
+              url: selfDbUrl,
+              apiKey: selfDbApiKey,
+              dbUrl: selfDbDbUrl || undefined,
+            });
+            if (result.error) {
+              setError(result.error);
+              return;
+            }
+            setSelfDbConnectedMsg(result.message || 'SelfDB connected and saved to .env.');
+          } catch (err) {
+            setError(err instanceof Error ? err.message : 'SelfDB connection failed');
+          } finally {
+            setLoading(false);
+          }
+          return;
+        }
 
         if (isSelfHosted && !supabaseUrl) {
           setError('Supabase API URL is required for self-hosted instances.');
@@ -603,6 +621,62 @@ export default function WelcomePage() {
                         </Alert>
                       )}
 
+                      {selfDbConnectedMsg && (
+                        <Alert>
+                          <AlertDescription>{selfDbConnectedMsg}</AlertDescription>
+                        </Alert>
+                      )}
+
+                      {isSelfDb ? (
+                        <>
+                          <Field>
+                            <FieldLabel htmlFor="selfdb_url" size="sm">SelfDB API URL</FieldLabel>
+                            <Input
+                              type="url"
+                              id="selfdb_url"
+                              name="selfdb_url"
+                              value={selfDbUrl}
+                              onChange={(e) => setSelfDbUrl(e.target.value)}
+                              placeholder="http://localhost:8000"
+                              required
+                              size="sm"
+                            />
+                            <FieldDescription>
+                              FastAPI gateway endpoint from <span className="text-white/85">pwsh scripts/install-selfdb.ps1</span> or your Docker Compose host.
+                            </FieldDescription>
+                          </Field>
+
+                          <Field>
+                            <FieldLabel htmlFor="selfdb_api_key" size="sm">SelfDB API Key</FieldLabel>
+                            <Input
+                              type="password"
+                              id="selfdb_api_key"
+                              name="selfdb_api_key"
+                              value={selfDbApiKey}
+                              onChange={(e) => setSelfDbApiKey(e.target.value)}
+                              required
+                              size="sm"
+                            />
+                            <FieldDescription>
+                              <EnvFileHint envVar="SELFDB_API_KEY" />
+                            </FieldDescription>
+                          </Field>
+
+                          <Field>
+                            <FieldLabel htmlFor="selfdb_db_url" size="sm">PostgreSQL URL (Optional)</FieldLabel>
+                            <Input
+                              type="text"
+                              id="selfdb_db_url"
+                              name="selfdb_db_url"
+                              value={selfDbDbUrl}
+                              onChange={(e) => setSelfDbDbUrl(e.target.value)}
+                              placeholder="postgresql://postgres:password@localhost:5432/selfdb"
+                              size="sm"
+                            />
+                          </Field>
+                        </>
+                      ) : (
+                        <>
                       <Field>
                         <FieldLabel htmlFor="anon_key" size="sm">Publishable key</FieldLabel>
                         <Input
@@ -696,13 +770,21 @@ export default function WelcomePage() {
                           </FieldDescription>
                         </Field>
                       )}
+                        </>
+                      )}
 
                       <div className="flex flex-col gap-2 mt-4">
                         <Button
                           type="submit"
                           disabled={loading}
                         >
-                          {loading ? <Spinner /> : 'Continue'}
+                          {loading ? <Spinner /> : isSelfDb ? 'Verify & Save SelfDB' : 'Continue'}
+                        </Button>
+                        <Button
+                          asChild type="button"
+                          variant="secondary"
+                        >
+                          <Link href="/vexel?sandbox=1">Launch Sandbox Editor</Link>
                         </Button>
                         <Button
                           type="button"

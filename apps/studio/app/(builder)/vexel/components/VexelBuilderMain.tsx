@@ -37,6 +37,11 @@ import BuilderLoading from '@/components/BuilderLoading';
 import { Toaster } from '@/components/ui/sonner';
 import { toast } from 'sonner';
 import { checkCircularReference, detachSpecificLayerFromComponent } from '@/lib/component-utils';
+import {
+  createSandboxInitialData,
+  SANDBOX_PAGE_HOME_ID,
+  SANDBOX_STORAGE_KEY,
+} from '@/lib/sandbox-data';
 
 // Right sidebar is always visible in editor mode - load eagerly to avoid delay
 import RightPanel from '../components/RightPanel';
@@ -144,6 +149,7 @@ export default function VexelBuilder({ children }: VexelBuilderProps = {} as Vex
   const pendingAiComponentExit = useEditorStore((state) => state.pendingAiComponentExit);
   const builderDataPreloaded = useEditorStore((state) => state.builderDataPreloaded);
   const setBuilderDataPreloaded = useEditorStore((state) => state.setBuilderDataPreloaded);
+  const setSandboxMode = useEditorStore((state) => state.setSandboxMode);
   const collectionItemSheet = useEditorStore((state) => state.collectionItemSheet);
   const closeCollectionItemSheet = useEditorStore((state) => state.closeCollectionItemSheet);
   const fileManager = useEditorStore((state) => state.fileManager);
@@ -514,7 +520,45 @@ export default function VexelBuilder({ children }: VexelBuilderProps = {} as Vex
   const [supabaseConfigured, setSupabaseConfigured] = useState<boolean | null>(null);
 
   useEffect(() => {
+    const activateSandboxIfRequested = (): boolean => {
+      if (typeof window === 'undefined') return false;
+      const sandboxQuery = searchParams.get('sandbox');
+      if (sandboxQuery === '0') {
+        window.sessionStorage.removeItem(SANDBOX_STORAGE_KEY);
+        setSandboxMode(false);
+        return false;
+      }
+      const isSandbox =
+        sandboxQuery === '1' ||
+        window.sessionStorage.getItem(SANDBOX_STORAGE_KEY) === '1';
+      if (!isSandbox) return false;
+
+      window.sessionStorage.setItem(SANDBOX_STORAGE_KEY, '1');
+      useAuthStore.getState().enterSandboxSession();
+      setSandboxMode(true);
+
+      const { pages: existingPages } = usePagesStore.getState();
+      if (existingPages.length === 0) {
+        const sandbox = createSandboxInitialData();
+        usePagesStore.getState().setFolders(sandbox.folders);
+        usePagesStore.getState().setPagesAndDrafts(sandbox.pages, sandbox.drafts);
+        useComponentsStore.getState().setComponents(sandbox.components);
+        useLayerStylesStore.getState().setStyles(sandbox.styles);
+        useLocalisationStore.getState().setLocales(sandbox.locales);
+        useSettingsStore.getState().setSettings(sandbox.settings);
+        setCurrentPageId(SANDBOX_PAGE_HOME_ID);
+      }
+
+      setSupabaseConfigured(true);
+      setMigrationsComplete(true);
+      setBuilderDataPreloaded(true);
+      return true;
+    };
+
     const checkSupabaseConfig = async () => {
+      if (activateSandboxIfRequested()) {
+        return;
+      }
       try {
         const response = await fetch('/vexel/api/setup/status');
         const data = await response.json();
@@ -534,7 +578,7 @@ export default function VexelBuilder({ children }: VexelBuilderProps = {} as Vex
     };
 
     checkSupabaseConfig();
-  }, [router]);
+  }, [router, searchParams, setSandboxMode, setCurrentPageId, setMigrationsComplete, setBuilderDataPreloaded]);
 
   // Sync viewportMode with activeBreakpoint in store
   useEffect(() => {
@@ -762,6 +806,9 @@ export default function VexelBuilder({ children }: VexelBuilderProps = {} as Vex
   const initialLoadRef = useRef(false);
 
   useEffect(() => {
+    if (useEditorStore.getState().isSandboxMode) {
+      return;
+    }
     if (migrationsComplete && !builderDataPreloaded && !initialLoadRef.current) {
       initialLoadRef.current = true;
 
@@ -2200,31 +2247,12 @@ export default function VexelBuilder({ children }: VexelBuilderProps = {} as Vex
       <div className="min-h-screen flex flex-col items-center justify-center bg-neutral-950 py-10">
 
         <svg
-          className="size-5 fill-current absolute bottom-10"
+          className="size-6 fill-current absolute bottom-10 text-white"
           viewBox="0 0 24 24"
-          version="1.1" xmlns="http://www.w3.org/2000/svg"
+          xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
         >
-          <g
-            id="Symbols" stroke="none"
-            strokeWidth="1" fill="none"
-            fillRule="evenodd"
-          >
-            <g id="Sidebar" transform="translate(-30.000000, -30.000000)">
-              <g id="VEXEL">
-                <g transform="translate(30.000000, 30.000000)">
-                  <rect
-                    id="Rectangle" x="0"
-                    y="0" width="24"
-                    height="24"
-                  />
-                  <path
-                    id="CurrentFill" d="M11.4241533,0 L11.4241533,5.85877951 L6.024,8.978 L12.6155735,12.7868008 L10.951,13.749 L23.0465401,6.75101349 L23.0465401,12.6152717 L3.39516096,23.9856666 L3.3703726,24 L3.34318129,23.9827156 L0.96,22.4713365 L0.96,16.7616508 L3.36417551,18.1393242 L7.476,15.76 L0.96,11.9090099 L0.96,6.05375516 L11.4241533,0 Z"
-                    className="fill-current"
-                  />
-                </g>
-              </g>
-            </g>
-          </g>
+          <path d="M3.5 4.5H8L12 14.5L16 4.5H20.5L13.7 20H10.3L3.5 4.5Z" />
         </svg>
 
         <div className="w-full max-w-sm animate-in fade-in slide-in-from-bottom-1 duration-700" style={{ animationFillMode: 'both' }}>

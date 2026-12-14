@@ -5,6 +5,7 @@ import { testSupabaseDirectConnection } from '@/lib/knex-client';
 import { parseSupabaseConfig } from '@/lib/supabase-config-parser';
 import { noCache } from '@/lib/api-response';
 import { hasAuthUsers, requireManageMembers } from '@/lib/roles-server';
+import { checkSelfDbHealth, type SelfDbConfig } from '@/lib/selfdb-client';
 import type { SupabaseConfig } from '@/types';
 
 /**
@@ -21,6 +22,42 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
+
+    if (body.provider === 'selfdb') {
+      const selfDbUrl = typeof body.selfdb_url === 'string' ? body.selfdb_url.trim() : '';
+      const selfDbApiKey = typeof body.selfdb_api_key === 'string' ? body.selfdb_api_key.trim() : '';
+      const selfDbDbUrl = typeof body.selfdb_db_url === 'string' ? body.selfdb_db_url.trim() : '';
+
+      if (!selfDbUrl || !selfDbApiKey) {
+        return noCache(
+          { error: 'Missing required fields: selfdb_url, selfdb_api_key' },
+          400
+        );
+      }
+
+      const selfDbConfig: SelfDbConfig = {
+        url: selfDbUrl.replace(/\/+$/, ''),
+        apiKey: selfDbApiKey,
+        ...(selfDbDbUrl ? { dbUrl: selfDbDbUrl } : {}),
+      };
+
+      const health = await checkSelfDbHealth(selfDbConfig);
+      if (!health.ok) {
+        return noCache(
+          { error: health.error || 'SelfDB health check failed' },
+          400
+        );
+      }
+
+      await credentials.set('selfdb_config', selfDbConfig);
+
+      return noCache({
+        success: true,
+        provider: 'selfdb',
+        message: 'SelfDB connected successfully',
+      });
+    }
+
     const { anon_key, service_role_key, connection_url, db_password, supabase_url } = body;
 
     // Validate required fields

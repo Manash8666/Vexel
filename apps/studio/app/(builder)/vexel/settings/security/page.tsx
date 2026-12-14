@@ -1,7 +1,8 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import type { RuntimeSecurityPosture } from '@/lib/zero-day-shield';
 import {
   Field,
   FieldContent,
@@ -86,6 +87,22 @@ export default function SecuritySettingsPage() {
   const primaryDomain = usePrimaryDomain();
 
   const stored = getSettingByKey(SECURITY_HEADERS_SETTING_KEY) as Partial<SecurityHeadersSettings> | null;
+  const [posture, setPosture] = useState<RuntimeSecurityPosture | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/vexel/api/security/audit')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: RuntimeSecurityPosture | null) => {
+        if (active && data && Array.isArray(data.checks)) {
+          setPosture(data);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
   const [settings, setSettings] = useState<SecurityHeadersSettings>({
     ...getDefaultSecurityHeadersSettings(),
     ...(stored || {}),
@@ -202,6 +219,42 @@ export default function SecuritySettingsPage() {
         <header className="pt-8 pb-3">
           <span className="text-base font-medium">Security settings</span>
         </header>
+
+        {posture && (
+          <div className="mb-8 rounded-lg border border-white/10 bg-secondary/20 p-6">
+            <div className="flex items-center justify-between gap-4 pb-4 border-b border-white/10">
+              <div>
+                <h2 className="text-sm font-semibold">Zero-Day Runtime Posture</h2>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Live Edge WAF inspection, BYOK encryption entropy, and transport hardening checks.
+                </p>
+              </div>
+              <span className="inline-flex items-center rounded-md border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 font-mono text-xs font-semibold text-sky-300">
+                {posture.score}/100
+              </span>
+            </div>
+            <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">
+              {posture.checks.map((item) => (
+                <div key={item.id} className="rounded-md border border-white/5 bg-background/40 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium">{item.label}</span>
+                    <span
+                      className={cn(
+                        'rounded px-1.5 py-0.5 font-mono text-[10px] uppercase',
+                        item.status === 'pass'
+                          ? 'bg-emerald-500/15 text-emerald-300'
+                          : 'bg-amber-500/15 text-amber-300',
+                      )}
+                    >
+                      {item.status}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-muted-foreground leading-relaxed">{item.detail}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-3 gap-10 bg-secondary/20 p-8 rounded-lg">
           <div>

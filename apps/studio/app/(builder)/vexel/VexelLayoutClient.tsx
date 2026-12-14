@@ -40,12 +40,23 @@ import {
 function VexelLayoutInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { routeType } = useEditorUrl();
-  const { initialize } = useAuthStore();
+  const { initialize, enterSandboxSession } = useAuthStore();
 
-  // Initialize auth only within /vexel routes (not on public pages)
+  // Initialize auth only within /vexel routes (bypass Supabase when running Sandbox Mode)
   useEffect(() => {
+    const isSandbox =
+      typeof window !== 'undefined' &&
+      (new URLSearchParams(window.location.search).get('sandbox') === '1' ||
+        window.sessionStorage.getItem('vexel_sandbox_mode') === '1');
+    if (isSandbox) {
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.setItem('vexel_sandbox_mode', '1');
+      }
+      enterSandboxSession();
+      return;
+    }
     initialize();
-  }, [initialize]);
+  }, [initialize, enterSandboxSession]);
 
   // Reap expired collaboration locks and stale notifications for the lifetime
   // of the editor session. Both stores are global, so a single mount here

@@ -240,17 +240,39 @@ export default async function Page({ params }: PageProps) {
   if (!data || (isHomepage && !data.pageLayers)) {
     if (isHomepage) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-white">
-          <div className="text-center p-8 flex flex-col items-center justify-center gap-2">
-            <h1 className="text-xl font-semibold text-neutral-900">
-              Welcome to VEXEL
-            </h1>
-            <Link
-              href="/vexel"
-              className=" bg-blue-500 text-white text-sm font-medium h-8 flex items-center justify-center px-3 rounded-lg transition-colors"
-            >
-              Get started
-            </Link>
+        <div className="min-h-screen flex items-center justify-center bg-[#070709] text-zinc-100 px-6">
+          <div className="max-w-lg w-full text-center p-8 rounded-2xl border border-white/10 bg-zinc-950/90 flex flex-col items-center justify-center gap-4 shadow-2xl">
+            <div className="size-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-white">
+              <svg
+                className="size-5" viewBox="0 0 24 24"
+                fill="none" xmlns="http://www.w3.org/2000/svg"
+                aria-hidden="true"
+              >
+                <path d="M3.5 4.5H8L12 14.5L16 4.5H20.5L13.7 20H10.3L3.5 4.5Z" fill="currentColor" />
+              </svg>
+            </div>
+            <div className="space-y-1.5">
+              <h1 className="text-xl font-semibold tracking-tight text-white">
+                Welcome to VEXEL
+              </h1>
+              <p className="text-sm text-zinc-400">
+                Open the visual Studio immediately in browser Sandbox Mode, or connect SelfDB / Supabase to publish sites live.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+              <Link
+                href="/vexel?sandbox=1"
+                className="bg-white text-zinc-950 hover:bg-zinc-200 text-sm font-semibold h-9 flex items-center justify-center px-4 rounded-lg transition-colors"
+              >
+                Open Visual Editor (Sandbox)
+              </Link>
+              <Link
+                href="/vexel/welcome"
+                className="border border-white/15 bg-white/5 hover:bg-white/10 text-zinc-200 text-sm font-medium h-9 flex items-center justify-center px-4 rounded-lg transition-colors"
+              >
+                Connect Database
+              </Link>
+            </div>
           </div>
         </div>
       );

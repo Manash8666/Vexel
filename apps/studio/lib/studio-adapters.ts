@@ -1,5 +1,10 @@
-import type { AuditLayerNode, ClientEditableNode } from '@vexel/editor';
-import { inferSchemaFromLayer } from '@vexel/editor';
+import type {
+  AuditLayerNode,
+  ClientEditableNode,
+  SecurityFinding,
+  SecurityLayerNode,
+} from '@vexel/editor';
+import { inferSchemaFromLayer, sanitizeHtmlPayload } from '@vexel/editor';
 import { parseTemplateFormula, type FormulaContext } from '@vexel/core';
 import type { Layer } from '@/types';
 import { getLayerHtmlTag, getText } from '@/lib/layer-utils';
@@ -214,4 +219,163 @@ export function evaluateVexelTemplate(
     variables,
     ...extra,
   });
+}
+
+function getLayerSrc(layer: Layer): string | undefined {
+  const srcVar = layer.variables?.image?.src;
+  if (srcVar?.type === 'dynamic_text' && typeof srcVar.data?.content === 'string') {
+    return srcVar.data.content;
+  }
+  return typeof layer.attributes?.src === 'string' ? layer.attributes.src : undefined;
+}
+
+/**
+ * Convert a VEXEL canvas Layer tree into @vexel/editor Zero-Day security scanner nodes.
+ */
+export function layersToSecurityNodes(layers: Layer[], parentName?: string): SecurityLayerNode[] {
+  return layers.map((layer) => {
+    const tag = getLayerHtmlTag(layer, parentName);
+    const customAttributes = layer.settings?.customAttributes ?? {};
+    const targetAttr = typeof layer.attributes?.target === 'string' ? layer.attributes.target : undefined;
+    const relAttr = typeof layer.attributes?.rel === 'string' ? layer.attributes.rel : undefined;
+    const actionAttr = typeof layer.attributes?.action === 'string' ? layer.attributes.action : undefined;
+
+    return {
+      id: layer.id,
+      name: layer.customName || layer.name || tag,
+      tag,
+      text: getText(layer),
+      html: layer.settings?.htmlEmbed?.code,
+      href: getLayerHref(layer),
+      target: layer.variables?.link?.target || targetAttr,
+      rel: layer.variables?.link?.rel || relAttr,
+      src: getLayerSrc(layer),
+      action: actionAttr,
+      customAttributes,
+      hidden: Boolean(layer.settings?.hidden),
+      children: layer.children ? layersToSecurityNodes(layer.children, layer.name) : undefined,
+    };
+  });
+}
+
+/**
+ * Compute a safe, schema-preserving layer patch to remediate auto-fixable Zero-Day Shield findings.
+ */
+export function buildAutoSanitizeLayerPatch(
+  layer: Layer,
+  finding: SecurityFinding,
+): Partial<Layer> | null {
+  if (!finding.autoFixable) {
+    return null;
+  }
+
+  switch (finding.ruleId) {
+    case 'sec-script-injection': {
+      const updates: Partial<Layer> = {};
+      if (layer.settings?.htmlEmbed?.code) {
+        updates.settings = {
+          ...layer.settings,
+          htmlEmbed: {
+            ...layer.settings.htmlEmbed,
+            code: sanitizeHtmlPayload(layer.settings.htmlEmbed.code),
+          },
+        };
+      }
+      if (layer.variables?.link?.url?.data?.content && /^\s*(javascript|vbscript|data:text\/html):/i.test(layer.variables.link.url.data.content)) {
+        updates.variables = {
+          ...layer.variables,
+          link: {
+            ...layer.variables.link,
+            url: {
+              type: 'dynamic_text',
+              data: { content: '#' },
+            },
+          },
+        };
+      }
+      if (typeof layer.attributes?.href === 'string' && /^\s*(javascript|vbscript|data:text\/html):/i.test(layer.attributes.href)) {
+        updates.attributes = {
+          ...layer.attributes,
+          href: '#',
+        };
+      }
+      if (typeof layer.attributes?.src === 'string' && /^\s*(javascript|vbscript|data:text\/html):/i.test(layer.attributes.src)) {
+        updates.attributes = {
+          ...(updates.attributes ?? layer.attributes),
+          src: '',
+        };
+      }
+      return Object.keys(updates).length > 0 ? updates : null;
+    }
+
+    case 'sec-inline-event-handler':
+    case 'sec-prototype-pollution': {
+      const nextCustomAttrs = { ...(layer.settings?.customAttributes ?? {}) };
+      for (const attrName of Object.keys(nextCustomAttrs)) {
+        const val = nextCustomAttrs[attrName] ?? '';
+        if (
+          /^on[a-z]+$/i.test(attrName) ||
+          /(__proto__|constructor\s*\.\s*prototype|constructor\s*\[\s*['"]prototype['"]\s*\])/i.test(attrName) ||
+          /(__proto__|constructor\s*\.\s*prototype|constructor\s*\[\s*['"]prototype['"]\s*\])/i.test(val)
+        ) {
+          delete nextCustomAttrs[attrName];
+        }
+      }
+      const nextHtml = layer.settings?.htmlEmbed?.code
+        ? sanitizeHtmlPayload(layer.settings.htmlEmbed.code)
+        : layer.settings?.htmlEmbed?.code;
+
+      return {
+        settings: {
+          ...layer.settings,
+          customAttributes: nextCustomAttrs,
+          ...(layer.settings?.htmlEmbed ? { htmlEmbed: { ...layer.settings.htmlEmbed, code: nextHtml } } : {}),
+        },
+      };
+    }
+
+    case 'sec-untrusted-embed': {
+      return {
+        settings: {
+          ...layer.settings,
+          customAttributes: {
+            ...(layer.settings?.customAttributes ?? {}),
+            sandbox: layer.settings?.customAttributes?.sandbox || 'allow-scripts allow-same-origin',
+          },
+        },
+      };
+    }
+
+    case 'sec-tabnabbing': {
+      const existingRel = (layer.variables?.link?.rel || (typeof layer.attributes?.rel === 'string' ? layer.attributes.rel : '') || '')
+        .toLowerCase()
+        .split(/\s+/)
+        .filter(Boolean);
+      const nextRelSet = new Set(existingRel);
+      nextRelSet.add('noopener');
+      nextRelSet.add('noreferrer');
+      const rel = Array.from(nextRelSet).join(' ');
+
+      if (layer.variables?.link) {
+        return {
+          variables: {
+            ...layer.variables,
+            link: {
+              ...layer.variables.link,
+              rel,
+            },
+          },
+        };
+      }
+      return {
+        attributes: {
+          ...layer.attributes,
+          rel,
+        },
+      };
+    }
+
+    default:
+      return null;
+  }
 }

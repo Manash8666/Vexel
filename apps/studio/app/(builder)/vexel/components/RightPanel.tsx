@@ -1,10 +1,13 @@
 'use client';
 
 import React, { useMemo } from 'react';
+import { toast } from 'sonner';
 import {
   ClientModeEditor,
+  SecurityShieldDrawer,
   WcagAnalyzerDrawer,
   auditPageAccessibilityAndSeo,
+  scanLayersForSecurity,
 } from '@vexel/editor';
 import { useAiChatStore } from '@/stores/useAiChatStore';
 import { useAgentSettingsStore } from '@/stores/useAgentSettingsStore';
@@ -14,8 +17,10 @@ import { useComponentsStore } from '@/stores/useComponentsStore';
 import { findLayerById } from '@/lib/layer-utils';
 import {
   applyClientFieldUpdateToLayer,
+  buildAutoSanitizeLayerPatch,
   layerToClientEditableNode,
   layersToAuditNodes,
+  layersToSecurityNodes,
 } from '@/lib/studio-adapters';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { Layer } from '@/types';
@@ -37,6 +42,8 @@ export default function RightPanel({ onLayerUpdate }: RightPanelProps) {
   const editorMode = useEditorStore((state) => state.editorMode);
   const wcagDrawerOpen = useEditorStore((state) => state.wcagDrawerOpen);
   const setWcagDrawerOpen = useEditorStore((state) => state.setWcagDrawerOpen);
+  const securityDrawerOpen = useEditorStore((state) => state.securityDrawerOpen);
+  const setSecurityDrawerOpen = useEditorStore((state) => state.setSecurityDrawerOpen);
   const selectedLayerId = useEditorStore((state) => state.selectedLayerId);
   const setSelectedLayerId = useEditorStore((state) => state.setSelectedLayerId);
   const currentPageId = useEditorStore((state) => state.currentPageId);
@@ -84,6 +91,11 @@ export default function RightPanel({ onLayerUpdate }: RightPanelProps) {
     return auditPageAccessibilityAndSeo(layersToAuditNodes(activeLayers));
   }, [activeLayers, wcagDrawerOpen]);
 
+  const securityReport = useMemo(() => {
+    if (!securityDrawerOpen) return null;
+    return scanLayersForSecurity(layersToSecurityNodes(activeLayers));
+  }, [activeLayers, securityDrawerOpen]);
+
   const handleModeChange = (value: string) => {
     if (value === 'agent') {
       open();
@@ -91,6 +103,35 @@ export default function RightPanel({ onLayerUpdate }: RightPanelProps) {
       close();
     }
   };
+
+  if (securityDrawerOpen && securityReport) {
+    return (
+      <ResizableSidebar side="right" className="h-full">
+        <div className="w-full h-full border-l overflow-hidden">
+          <SecurityShieldDrawer
+            report={securityReport}
+            onSelectNode={(nodeId) => setSelectedLayerId(nodeId)}
+            onAutoFixIssue={(finding) => {
+              const targetLayer = findLayerById(activeLayers, finding.nodeId);
+              if (!targetLayer) {
+                toast.error('Layer could not be found on active tree');
+                return;
+              }
+              const patch = buildAutoSanitizeLayerPatch(targetLayer, finding);
+              if (!patch) {
+                toast.info(finding.remediation);
+                return;
+              }
+              onLayerUpdate(finding.nodeId, patch);
+              setSelectedLayerId(finding.nodeId);
+              toast.success(`Sanitized: ${finding.title}`);
+            }}
+            onClose={() => setSecurityDrawerOpen(false)}
+          />
+        </div>
+      </ResizableSidebar>
+    );
+  }
 
   if (wcagDrawerOpen && auditReport) {
     return (

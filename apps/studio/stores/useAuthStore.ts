@@ -25,6 +25,7 @@ interface AuthActions {
   signOut: () => Promise<void>;
   checkSession: () => Promise<void>;
   setError: (error: string | null) => void;
+  enterSandboxSession: () => void;
 }
 
 type AuthStore = AuthState & AuthActions;
@@ -246,5 +247,25 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
    */
   setError: (error) => {
     set({ error });
+  },
+
+  enterSandboxSession: () => {
+    const sandboxUser: User = {
+      id: 'sandbox-owner',
+      aud: 'authenticated',
+      role: 'authenticated',
+      email: 'studio@vexel.local',
+      app_metadata: {},
+      user_metadata: { role: 'owner', name: 'Sandbox Studio' },
+      created_at: '2026-01-01T00:00:00.000Z',
+    };
+    set({
+      user: sandboxUser,
+      session: null,
+      role: 'owner',
+      loading: false,
+      initialized: true,
+      error: null,
+    });
   },
 }));

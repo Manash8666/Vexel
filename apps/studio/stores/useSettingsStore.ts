@@ -8,6 +8,7 @@
 import { create } from 'zustand';
 import { settingsApi } from '@/lib/api';
 import type { Setting } from '@/types';
+import { useEditorStore } from './useEditorStore';
 
 interface SettingsState {
   settings: Setting[];
@@ -87,6 +88,13 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
 
   // Save settings to server and update local state
   saveSettings: async (settings) => {
+    if (useEditorStore.getState().isSandboxMode) {
+      Object.entries(settings).forEach(([key, value]) => {
+        get().updateSetting(key, value);
+      });
+      return true;
+    }
+
     try {
       const response = await settingsApi.batchUpdate(settings);
       if (response.error) {

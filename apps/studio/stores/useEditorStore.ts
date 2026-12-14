@@ -124,6 +124,8 @@ interface EditorActions {
   setMultiViewport: (enabled: boolean) => void;
   setCommandPaletteOpen: (open: boolean) => void;
   setWcagDrawerOpen: (open: boolean) => void;
+  setSecurityDrawerOpen: (open: boolean) => void;
+  setSandboxMode: (enabled: boolean) => void;
   setInlineAiPromptOpen: (open: boolean) => void;
   setPageVariable: (key: string, value: unknown) => void;
   setPageVariables: (variables: Record<string, unknown>) => void;
@@ -269,6 +271,8 @@ interface EditorStoreWithHistory extends EditorState {
   multiViewport: boolean;
   commandPaletteOpen: boolean;
   wcagDrawerOpen: boolean;
+  securityDrawerOpen: boolean;
+  isSandboxMode: boolean;
   inlineAiPromptOpen: boolean;
   pageVariables: Record<string, unknown>;
   // Computed getters
@@ -376,6 +380,8 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
   multiViewport: false,
   commandPaletteOpen: false,
   wcagDrawerOpen: false,
+  securityDrawerOpen: false,
+  isSandboxMode: false,
   inlineAiPromptOpen: false,
   pageVariables: {},
 
@@ -727,6 +733,8 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
   setMultiViewport: (multiViewport) => set({ multiViewport }),
   setCommandPaletteOpen: (commandPaletteOpen) => set({ commandPaletteOpen }),
   setWcagDrawerOpen: (wcagDrawerOpen) => set({ wcagDrawerOpen }),
+  setSecurityDrawerOpen: (securityDrawerOpen) => set({ securityDrawerOpen }),
+  setSandboxMode: (isSandboxMode) => set({ isSandboxMode }),
   setInlineAiPromptOpen: (inlineAiPromptOpen) => set({ inlineAiPromptOpen }),
   setPageVariable: (key, value) =>
     set((state) => ({

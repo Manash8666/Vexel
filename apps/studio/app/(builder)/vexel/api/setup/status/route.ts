@@ -2,6 +2,7 @@ import { credentials } from '@/lib/credentials';
 import { noCache } from '@/lib/api-response';
 import { hasAuthUsers } from '@/lib/roles-server';
 import { validateConnectionUrl } from '@/lib/supabase-config-parser';
+import { getSelfDbConfigFromEnv } from '@/lib/selfdb-client';
 import type { SupabaseConfig } from '@/types';
 
 // Disable caching for this route
@@ -17,14 +18,17 @@ export const revalidate = 0;
 export async function GET() {
   try {
     const config = await credentials.get<SupabaseConfig>('supabase_config');
+    const selfDbConfig = getSelfDbConfigFromEnv();
     const isVercel = process.env.VERCEL === '1';
 
-    // If no config, return not configured
+    // If no config, return not configured (while exposing SelfDB availability)
     if (!config) {
       return noCache({
         is_configured: false,
         is_setup_complete: false,
         is_vercel: isVercel,
+        selfdb_configured: Boolean(selfDbConfig),
+        backend_provider: selfDbConfig ? 'selfdb' : null,
       });
     }
 
@@ -51,6 +55,8 @@ export async function GET() {
       is_configured: true,
       is_setup_complete: setupComplete,
       is_vercel: isVercel,
+      selfdb_configured: Boolean(selfDbConfig),
+      backend_provider: selfDbConfig ? 'selfdb' : 'supabase',
     });
   } catch (error) {
     console.error('Setup status check failed:', error);
