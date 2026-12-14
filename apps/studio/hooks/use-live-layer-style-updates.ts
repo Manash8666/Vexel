@@ -11,6 +11,7 @@ import { useAuthStore } from '../stores/useAuthStore';
 import { useLayerStylesStore } from '../stores/useLayerStylesStore';
 import { useCollaborationPresenceStore } from '../stores/useCollaborationPresenceStore';
 import { createClient } from '@/lib/supabase-browser';
+import { isSandboxRuntime } from '@/lib/sandbox-mode';
 import { detachStyleAcrossStores, updateStyleAcrossStores } from '../lib/layer-style-store-utils';
 import { createChannelLifecycle } from '@/lib/realtime-channel';
 import type { LayerStyle } from '../types';
@@ -40,7 +41,7 @@ export function useLiveLayerStyleUpdates(): UseLiveLayerStyleUpdatesReturn {
 
   // Initialize Supabase channel for style updates
   useEffect(() => {
-    if (!user) {
+    if (!user || isSandboxRuntime()) {
       return;
     }
 

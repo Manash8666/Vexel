@@ -3,6 +3,7 @@
 import { create } from 'zustand';
 
 import { agentSettingsApi } from '@/lib/api';
+import { isSandboxRuntime } from '@/lib/sandbox-mode';
 import type { AgentSettingsStatus, UpdateAgentSettingsData } from '@/types';
 
 interface AgentSettingsState {
@@ -29,6 +30,9 @@ export const useAgentSettingsStore = create<AgentSettingsStore>((set, get) => ({
   loadStatus: async (force = false) => {
     const { status, isLoading } = get();
     if (isLoading || (status && !force)) return;
+    if (isSandboxRuntime()) {
+      return;
+    }
 
     try {
       set({ isLoading: true, error: null });

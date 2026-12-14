@@ -11,6 +11,7 @@ import { useAuthStore } from '../stores/useAuthStore';
 import { useCollectionsStore } from '../stores/useCollectionsStore';
 import { useCollaborationPresenceStore } from '../stores/useCollaborationPresenceStore';
 import { createClient } from '@/lib/supabase-browser';
+import { isSandboxRuntime } from '@/lib/sandbox-mode';
 import { createChannelLifecycle } from '@/lib/realtime-channel';
 import type { Collection, CollectionItemWithValues } from '../types';
 
@@ -53,7 +54,7 @@ export function useLiveCollectionUpdates(): UseLiveCollectionUpdatesReturn {
 
   // Initialize Supabase channel for collection updates
   useEffect(() => {
-    if (!user) {
+    if (!user || isSandboxRuntime()) {
       return;
     }
 

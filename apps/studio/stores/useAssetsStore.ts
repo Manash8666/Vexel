@@ -6,6 +6,7 @@
 
 import { create } from 'zustand';
 import { getEditorImageUrl } from '@/lib/asset-utils';
+import { isSandboxRuntime } from '@/lib/sandbox-mode';
 import type { Asset, AssetFolder } from '@/types';
 
 /**
@@ -108,6 +109,16 @@ export const useAssetsStore = create<AssetsStore>((set, get) => ({
   loadAssets: async () => {
     // Don't reload if already loaded or currently loading
     if (get().isLoaded || get().isLoading) {
+      return;
+    }
+
+    if (isSandboxRuntime()) {
+      set({
+        folders: [],
+        isLoading: false,
+        isLoaded: true,
+        error: null,
+      });
       return;
     }
 

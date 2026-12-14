@@ -12,6 +12,7 @@ import { useComponentsStore } from '../stores/useComponentsStore';
 import { useCollaborationPresenceStore } from '../stores/useCollaborationPresenceStore';
 import { usePagesStore } from '../stores/usePagesStore';
 import { createClient } from '@/lib/supabase-browser';
+import { isSandboxRuntime } from '@/lib/sandbox-mode';
 import { createChannelLifecycle } from '@/lib/realtime-channel';
 import type { Component, Layer } from '../types';
 
@@ -41,7 +42,7 @@ export function useLiveComponentUpdates(): UseLiveComponentUpdatesReturn {
   
   // Initialize Supabase channel for component updates
   useEffect(() => {
-    if (!user) {
+    if (!user || isSandboxRuntime()) {
       return;
     }
     

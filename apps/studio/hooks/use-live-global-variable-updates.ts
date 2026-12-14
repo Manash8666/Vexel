@@ -11,6 +11,7 @@
 
 import { useEffect } from 'react';
 import { createClient } from '@/lib/supabase-browser';
+import { isSandboxRuntime } from '@/lib/sandbox-mode';
 import { createChannelLifecycle } from '@/lib/realtime-channel';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useGlobalsStore } from '@/stores/useGlobalsStore';
@@ -19,7 +20,7 @@ export function useLiveGlobalVariableUpdates(): void {
   const user = useAuthStore((state) => state.user);
 
   useEffect(() => {
-    if (!user) {
+    if (!user || isSandboxRuntime()) {
       return;
     }
 

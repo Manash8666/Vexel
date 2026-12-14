@@ -6,6 +6,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { DEFAULT_AGENT_MODEL } from '@/lib/agent/models';
 import { aiChatsApi } from '@/lib/api';
 import { syncLayerAssets } from '@/lib/canvas-asset-sync';
+import { isSandboxRuntime } from '@/lib/sandbox-mode';
 import { findAddedLayerIds } from '@/lib/layer-utils';
 import { useComponentsStore } from '@/stores/useComponentsStore';
 import { useCollectionsStore } from '@/stores/useCollectionsStore';
@@ -555,7 +556,7 @@ export const useAiChatStore = create<AiChatStore>()(
       const persistActiveChat = async (): Promise<void> => {
         const { currentChatId, messages } = get();
         // Empty chats never create rows (mirrors commitActiveChat dropping them).
-        if (messages.length === 0) return;
+        if (messages.length === 0 || isSandboxRuntime()) return;
 
         try {
           const result = await aiChatsApi.upsert(currentChatId, {
@@ -598,6 +599,10 @@ export const useAiChatStore = create<AiChatStore>()(
         loadChats: async () => {
           const state = get();
           if (state.chatsLoaded || state.isLoadingChats) return;
+          if (isSandboxRuntime()) {
+            set({ chatsLoaded: true, isLoadingChats: false });
+            return;
+          }
           set({ isLoadingChats: true });
 
           // Restore the active conversation after a reload: the id survives in

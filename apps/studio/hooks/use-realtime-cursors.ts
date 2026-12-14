@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase-browser'
+import { isSandboxRuntime } from '@/lib/sandbox-mode'
 import { RealtimeChannel, REALTIME_SUBSCRIBE_STATES } from '@supabase/supabase-js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useCollaborationPresenceStore } from '../stores/useCollaborationPresenceStore'
@@ -197,6 +198,9 @@ export const useRealtimeCursors = ({
   }, []);
 
   useEffect(() => {
+    if (isSandboxRuntime()) {
+      return;
+    }
     const lifecycle = createChannelLifecycle();
 
     const initializeChannel = async () => {

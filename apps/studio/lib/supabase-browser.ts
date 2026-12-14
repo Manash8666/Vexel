@@ -11,6 +11,7 @@
 
 import { createBrowserClient as createSupabaseBrowserClient } from '@supabase/ssr';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { isSandboxRuntime } from '@/lib/sandbox-mode';
 
 let browserClient: SupabaseClient | null = null;
 let configPromise: Promise<{ url: string; anonKey: string } | null> | null = null;
@@ -30,6 +31,10 @@ export function resetBrowserClient(): void {
  * Cached to avoid multiple requests. Returns null if not configured (404).
  */
 async function getSupabaseConfig(): Promise<{ url: string; anonKey: string } | null> {
+  if (isSandboxRuntime()) {
+    return null;
+  }
+
   if (!configPromise) {
     configPromise = fetch('/vexel/api/supabase/config')
       .then(async (res) => {

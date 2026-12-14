@@ -43,6 +43,7 @@ import { Command, Shield, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { ModeToggle, auditPageAccessibilityAndSeo, scanLayersForSecurity } from '@vexel/editor';
 import { layersToAuditNodes, layersToSecurityNodes } from '@/lib/studio-adapters';
 import { SANDBOX_STORAGE_KEY } from '@/lib/sandbox-data';
+import { isSandboxRuntime } from '@/lib/sandbox-mode';
 
 import { useRole } from '@/hooks/use-role';
 
@@ -191,8 +192,11 @@ export default function HeaderBar({
     setBaseUrl(window.location.protocol + '//' + window.location.host);
   }, []);
 
-  // Check for updates on mount
+  // Check for updates on mount (skip in browser-only Sandbox Mode)
   useEffect(() => {
+    if (isSandboxRuntime()) {
+      return;
+    }
     const checkForUpdates = async () => {
       try {
         const response = await fetch('/vexel/api/updates/check');
@@ -425,9 +429,9 @@ export default function HeaderBar({
 
   return (
     <>
-    <header className="h-14 bg-background border-b grid grid-cols-3 items-center px-4">
+    <header className="h-14 bg-background border-b flex items-center justify-between gap-3 px-4 overflow-hidden">
       {/* Left: Logo & Navigation */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 shrink-0">
 
         {/* User Menu */}
         <DropdownMenu>
@@ -633,7 +637,7 @@ export default function HeaderBar({
         </div>
       </div>
 
-      <div className="flex gap-1.5 items-center justify-center">
+      <div className="hidden xl:flex gap-1.5 items-center justify-center min-w-0">
         <LocaleSelector />
 
         <div className="h-5">
@@ -643,11 +647,13 @@ export default function HeaderBar({
         <Button
           size="xs"
           variant="ghost"
+          className="max-w-[210px] min-w-0"
           asChild
         >
           <a
             href={baseUrl + publishedUrl} target="_blank"
             rel="noopener noreferrer"
+            className="truncate block"
           >
             {baseUrl}
           </a>
@@ -672,7 +678,7 @@ export default function HeaderBar({
       </div>
 
       {/* Right: Mode Controls, Audits, User & Actions */}
-      <div className="flex items-center justify-end gap-2">
+      <div className="flex items-center justify-end gap-2 shrink-0">
         <Button
           size="xs"
           variant="secondary"

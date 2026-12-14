@@ -12,6 +12,7 @@
 
 import { useEffect } from 'react';
 import { createClient } from '@/lib/supabase-browser';
+import { isSandboxRuntime } from '@/lib/sandbox-mode';
 import { createChannelLifecycle } from '@/lib/realtime-channel';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useColorVariablesStore } from '@/stores/useColorVariablesStore';
@@ -20,7 +21,7 @@ export function useLiveColorVariableUpdates(): void {
   const user = useAuthStore((state) => state.user);
 
   useEffect(() => {
-    if (!user) {
+    if (!user || isSandboxRuntime()) {
       return;
     }
 

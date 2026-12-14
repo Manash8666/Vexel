@@ -13,6 +13,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { useCollaborationPresenceStore, getResourceLockKey } from '@/stores/useCollaborationPresenceStore';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { createClient } from '@/lib/supabase-browser';
+import { isSandboxRuntime } from '@/lib/sandbox-mode';
 import { createChannelLifecycle } from '@/lib/realtime-channel';
 
 export interface UseResourceLockOptions {
@@ -56,7 +57,7 @@ export function useResourceLock({
   useEffect(() => {
     // Use ref for user data but still depend on hasUser for triggering
     const currentUser = userRef.current;
-    if (!channelName || !currentUser) {
+    if (!channelName || !currentUser || isSandboxRuntime()) {
       return;
     }
     

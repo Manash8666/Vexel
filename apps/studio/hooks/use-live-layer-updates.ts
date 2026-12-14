@@ -10,6 +10,7 @@ import { useAuthStore } from '../stores/useAuthStore';
 import { usePagesStore, markPageMcpSynced } from '../stores/usePagesStore';
 import { useEditorStore } from '../stores/useEditorStore';
 import { createClient } from '@/lib/supabase-browser';
+import { isSandboxRuntime } from '@/lib/sandbox-mode';
 import { debounce } from '../lib/collaboration-utils';
 import { createChannelLifecycle } from '@/lib/realtime-channel';
 import { findAddedLayerIds } from '@/lib/layer-utils';
@@ -83,7 +84,7 @@ export function useLiveLayerUpdates(
 
   // Initialize Supabase channel
   useEffect(() => {
-    if (!pageId || !user) {
+    if (!pageId || !user || isSandboxRuntime()) {
       return;
     }
 

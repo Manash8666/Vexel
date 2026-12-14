@@ -10,6 +10,7 @@
 
 import { useEffect } from 'react';
 import { createClient } from '@/lib/supabase-browser';
+import { isSandboxRuntime } from '@/lib/sandbox-mode';
 import { createChannelLifecycle } from '@/lib/realtime-channel';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useFontsStore } from '@/stores/useFontsStore';
@@ -18,7 +19,7 @@ export function useLiveFontUpdates(): void {
   const user = useAuthStore((state) => state.user);
 
   useEffect(() => {
-    if (!user) {
+    if (!user || isSandboxRuntime()) {
       return;
     }
 

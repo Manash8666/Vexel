@@ -8,6 +8,7 @@
 'use client';
 
 import { create } from 'zustand';
+import { isSandboxRuntime } from '@/lib/sandbox-mode';
 import type { Version, VersionEntityType, VersionHistoryItem } from '@/types';
 
 // Entity key for tracking (combines type and id)
@@ -198,6 +199,11 @@ export const useVersionsStore = create<VersionsStore>((set, get) => ({
 
   // Load version history from server
   loadVersionHistory: async (entityType, entityId, currentStateHash?: string) => {
+    if (isSandboxRuntime()) {
+      get().initEntityState(entityType, entityId);
+      return;
+    }
+
     const key = createEntityKey(entityType, entityId);
 
     set((state) => ({

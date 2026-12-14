@@ -5,6 +5,7 @@ import { useAuthStore } from '../stores/useAuthStore';
 import { usePagesStore } from '../stores/usePagesStore';
 import { useCollaborationPresenceStore } from '../stores/useCollaborationPresenceStore';
 import { createClient } from '@/lib/supabase-browser';
+import { isSandboxRuntime } from '@/lib/sandbox-mode';
 import { debounce } from '../lib/collaboration-utils';
 import { createChannelLifecycle } from '@/lib/realtime-channel';
 import type { Page } from '../types';
@@ -64,7 +65,7 @@ export function useLivePageUpdates(): UseLivePageUpdatesReturn {
 
   // Initialize Supabase channel for page updates
   useEffect(() => {
-    if (!user) {
+    if (!user || isSandboxRuntime()) {
       return;
     }
 
